@@ -1,0 +1,566 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  >
+
+  <title>豆レース</title>
+
+  <link rel="shortcut icon" href="TemplateData/favicon.ico">
+  <link rel="stylesheet" href="TemplateData/style.css">
+</head>
+
+<body>
+
+  <div id="unity-container" class="unity-desktop">
+
+    <div id="unity-fullscreen-container">
+
+      <canvas
+        id="unity-canvas"
+        width="1080"
+        height="1920"
+        tabindex="-1"
+        aria-label="豆レースのゲーム画面">
+      </canvas>
+
+      <div id="unity-loading-container">
+
+        <div id="unity-loading-bar">
+
+          <div id="unity-logo">
+            豆レース
+          </div>
+
+          <div id="unity-loading-message">
+            ゲームを読み込み中…
+          </div>
+
+          <div id="unity-progress-bar-empty">
+            <div id="unity-progress-bar-full"></div>
+          </div>
+
+          <div id="unity-loading-percent">
+            0%
+          </div>
+
+          <div id="unity-loading-note">
+            しばらくお待ちください
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div id="unity-warning"></div>
+
+    <div id="unity-footer">
+      <div id="unity-logo-title-footer"></div>
+
+      <div
+        id="unity-fullscreen-button"
+        title="全画面表示">
+      </div>
+
+      <div id="unity-build-title">
+        豆レース
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    "use strict";
+
+
+    // 各画面要素の取得
+    const ゲーム画面 =
+      document.querySelector("#unity-canvas");
+
+    const ゲーム全体 =
+      document.querySelector("#unity-container");
+
+    const 全画面領域 =
+      document.querySelector("#unity-fullscreen-container");
+
+    const 読み込み画面 =
+      document.querySelector("#unity-loading-container");
+
+    const 進捗バー =
+      document.querySelector("#unity-progress-bar-full");
+
+    const 読み込み文章 =
+      document.querySelector("#unity-loading-message");
+
+    const 進捗表示 =
+      document.querySelector("#unity-loading-percent");
+
+    const 補足文章 =
+      document.querySelector("#unity-loading-note");
+
+    const 警告表示 =
+      document.querySelector("#unity-warning");
+
+
+    // 画面サイズ自動調整
+    function 画面サイズ調整() {
+
+      ゲーム画面.style.setProperty(
+        "width", "100%", "important"
+      );
+
+      ゲーム画面.style.setProperty(
+        "height", "100%", "important"
+      );
+
+      全画面領域.style.setProperty(
+        "width", "100%", "important"
+      );
+
+      全画面領域.style.setProperty(
+        "height", "100%", "important"
+      );
+
+    }
+
+
+    // ブラウザサイズ変更への対応
+    window.addEventListener(
+      "resize",
+      画面サイズ調整
+    );
+
+
+    // 画面回転への対応
+    window.addEventListener(
+      "orientationchange",
+      画面サイズ調整
+    );
+
+
+    // スマホの表示領域変更への対応
+    if (window.visualViewport) {
+
+      window.visualViewport.addEventListener(
+        "resize",
+        画面サイズ調整
+      );
+
+    }
+
+    画面サイズ調整();
+
+
+    // エラー・警告の日本語化
+    function 日本語変換(文章, 種類) {
+
+      const 元文章 = String(文章);
+
+      const 判定文章 = 元文章.toLowerCase();
+
+
+      // メモリ不足
+      if (
+        判定文章.includes("out of memory") ||
+        判定文章.includes("memory allocation")
+      ) {
+
+        return "メモリが不足しています。他のアプリやブラウザのタブを閉じてから、もう一度お試しください。";
+
+      }
+
+
+      // 通信エラー
+      if (
+        判定文章.includes("failed to fetch") ||
+        判定文章.includes("networkerror") ||
+        判定文章.includes("network error") ||
+        判定文章.includes("unable to download")
+      ) {
+
+        return "ゲームデータを取得できませんでした。インターネット接続を確認してください。";
+
+      }
+
+
+      // WebGL非対応
+      if (
+        判定文章.includes("webgl") &&
+        (
+          判定文章.includes("not supported") ||
+          判定文章.includes("unsupported")
+        )
+      ) {
+
+        return "このブラウザではゲームの表示機能に対応していません。別のブラウザでお試しください。";
+
+      }
+
+
+      // 圧縮データ関連
+      if (
+        判定文章.includes("decompress") ||
+        判定文章.includes("content-encoding")
+      ) {
+
+        return "ゲームデータの展開に失敗しました。公開ファイルの設定を確認してください。";
+
+      }
+
+
+      // ファイルが存在しない
+      if (
+        判定文章.includes("404") ||
+        判定文章.includes("not found")
+      ) {
+
+        return "必要なゲームファイルが見つかりませんでした。";
+
+      }
+
+
+      // 描画機能の停止
+      if (
+        判定文章.includes("context lost")
+      ) {
+
+        return "ゲームの描画機能が停止しました。ページを再読み込みしてください。";
+
+      }
+
+
+      // ゲームの実行エラー
+      if (
+        判定文章.includes("runtimeerror") ||
+        判定文章.includes("runtime error")
+      ) {
+
+        return "ゲームの実行中にエラーが発生しました。ページを再読み込みしてください。";
+
+      }
+
+
+      // 日本語の文章はそのまま表示
+      if (/[ぁ-んァ-ヶ一-龠]/.test(元文章)) {
+
+        return 元文章;
+
+      }
+
+
+      // 未登録の警告
+      if (種類 === "warning") {
+
+        return "ゲームの動作に関する警告が発生しました。";
+
+      }
+
+
+      // 未登録のエラー
+      if (種類 === "error") {
+
+        return "ゲームの読み込み、または実行中にエラーが発生しました。ページを再読み込みしてください。";
+
+      }
+
+      return "ゲームからのお知らせがあります。";
+
+    }
+
+
+    // 警告・エラーの表示
+    function 警告を表示(文章, 種類) {
+
+      // 開発者向けに元のエラー内容を保存
+      if (種類 === "error") {
+
+        console.error(文章);
+
+      } else {
+
+        console.warn(文章);
+
+      }
+
+
+      const 表示要素 =
+        document.createElement("div");
+
+      表示要素.className =
+        種類 === "error"
+          ? "日本語エラー"
+          : "日本語警告";
+
+
+      const 見出し =
+        document.createElement("strong");
+
+      見出し.textContent =
+        種類 === "error"
+          ? "エラーが発生しました"
+          : "お知らせ";
+
+
+      const 本文 =
+        document.createElement("div");
+
+      本文.textContent =
+        日本語変換(文章, 種類);
+
+
+      表示要素.appendChild(見出し);
+
+      表示要素.appendChild(本文);
+
+
+      // エラー発生時の再読み込みボタン
+      if (種類 === "error") {
+
+        const 再読み込みボタン =
+          document.createElement("button");
+
+        再読み込みボタン.className =
+          "再読み込みボタン";
+
+        再読み込みボタン.textContent =
+          "もう一度読み込む";
+
+        再読み込みボタン.onclick = () => {
+
+          window.location.reload();
+
+        };
+
+        表示要素.appendChild(
+          再読み込みボタン
+        );
+
+      }
+
+
+      警告表示.appendChild(表示要素);
+
+      警告表示.style.display = "block";
+
+
+      // 警告は一定時間後に非表示
+      if (種類 !== "error") {
+
+        setTimeout(() => {
+
+          表示要素.remove();
+
+          if (警告表示.children.length === 0) {
+
+            警告表示.style.display = "none";
+
+          }
+
+        }, 5000);
+
+      }
+
+    }
+
+
+    // ゲームデータの保存場所
+    const ビルドフォルダ = "Build";
+
+    const 読み込みファイル =
+      ビルドフォルダ + "/豆レーシング.loader.js";
+
+
+    // Unityの必須設定
+    const ゲーム設定 = {
+
+      arguments: [],
+
+      dataUrl:
+        ビルドフォルダ + "/豆レーシング.data.unityweb",
+
+      frameworkUrl:
+        ビルドフォルダ + "/豆レーシング.framework.js.unityweb",
+
+      codeUrl:
+        ビルドフォルダ + "/豆レーシング.wasm.unityweb",
+
+      streamingAssetsUrl: "StreamingAssets",
+
+      fullscreenElementID:
+        "unity-fullscreen-container",
+
+      companyName: "DefaultCompany",
+
+      productName: "豆レース",
+
+      productVersion: "1.0",
+
+      showBanner: 警告を表示
+
+    };
+
+
+    // 描画解像度はUnity標準設定を維持
+    // 画質を低下させる設定は使用しない
+
+
+    // スマホ・タブレットの判定
+    const 携帯端末 =
+      /iPhone|iPad|iPod|Android/i.test(
+        navigator.userAgent
+      ) ||
+      (
+        navigator.platform === "MacIntel" &&
+        navigator.maxTouchPoints > 1
+      );
+
+    if (携帯端末) {
+
+      ゲーム全体.className = "unity-mobile";
+
+      ゲーム画面.className = "unity-mobile";
+
+    }
+
+
+    // 読み込み画面を表示
+    読み込み画面.style.display = "flex";
+
+
+    // ゲームデータの読み込み開始
+    const 読み込み処理 =
+      document.createElement("script");
+
+    読み込み処理.src =
+      読み込みファイル;
+
+
+    読み込み処理.onload = () => {
+
+      createUnityInstance(
+
+        ゲーム画面,
+
+        ゲーム設定,
+
+        (進捗) => {
+
+          const 割合 =
+            Math.max(
+              0,
+              Math.min(
+                100,
+                Math.floor(進捗 * 100)
+              )
+            );
+
+          進捗バー.style.width =
+            割合 + "%";
+
+          進捗表示.textContent =
+            割合 + "%";
+
+
+          if (割合 >= 100) {
+
+            読み込み文章.textContent =
+              "ゲームを準備中…";
+
+            補足文章.textContent =
+              "まもなく開始します";
+
+          }
+
+        }
+
+      ).then((ゲーム本体) => {
+
+
+        // 読み込み完了
+        進捗バー.style.width = "100%";
+
+        進捗表示.textContent = "100%";
+
+        読み込み文章.textContent =
+          "読み込み完了！";
+
+        補足文章.textContent =
+          "ゲームを開始します";
+
+
+        setTimeout(() => {
+
+          読み込み画面.style.display = "none";
+
+        }, 500);
+
+
+        画面サイズ調整();
+
+
+        // 全画面表示
+        const 全画面ボタン =
+          document.querySelector(
+            "#unity-fullscreen-button"
+          );
+
+        if (全画面ボタン) {
+
+          全画面ボタン.onclick = () => {
+
+            ゲーム本体.SetFullscreen(1);
+
+          };
+
+        }
+
+
+        document.addEventListener(
+          "fullscreenchange",
+          画面サイズ調整
+        );
+
+
+      }).catch((エラー内容) => {
+
+        読み込み画面.style.display = "none";
+
+        警告を表示(
+          String(エラー内容),
+          "error"
+        );
+
+      });
+
+    };
+
+
+    // 読み込みに失敗した場合
+    読み込み処理.onerror = () => {
+
+      読み込み画面.style.display = "none";
+
+      警告を表示(
+        "ゲームの読み込みに失敗しました。",
+        "error"
+      );
+
+    };
+
+
+    document.body.appendChild(
+      読み込み処理
+    );
+
+  </script>
+
+</body>
+</html>
